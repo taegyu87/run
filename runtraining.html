@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>하프 마라톤 트레이너</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --accent: #10b981;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); padding: 16px; padding-bottom: 40px; }
+        
+        .header { text-align: center; margin-bottom: 20px; padding: 20px 0; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: white; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        .header h1 { font-size: 1.4rem; margin-bottom: 4px; }
+        .header p { font-size: 0.85rem; opacity: 0.9; }
+
+        .selector-card { background: var(--card); padding: 16px; border-radius: 12px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .form-group { margin-bottom: 12px; }
+        .form-group:last-child { margin-bottom: 0; }
+        label { display: block; font-size: 0.85rem; font-weight: bold; margin-bottom: 6px; color: #64748b; }
+        select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 1rem; background-color: #fff; }
+
+        .summary-box { background: #eff6ff; border: 1px solid #bfdbfe; padding: 14px; border-radius: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+        .summary-item { text-align: center; flex: 1; }
+        .summary-item:first-child { border-right: 1px solid #bfdbfe; }
+        .summary-val { font-size: 1.2rem; font-weight: bold; color: var(--primary); margin-top: 4px; }
+
+        .timeline-title { font-size: 1rem; font-weight: bold; margin-bottom: 10px; padding-left: 4px; }
+        .week-card { background: var(--card); padding: 14px; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: space-between; transition: all 0.2s; }
+        .week-card.completed { background-color: #f1f5f9; opacity: 0.6; }
+        .week-card.completed .week-dist { text-decoration: line-through; }
+        
+        .week-info { display: flex; align-items: center; gap: 12px; }
+        .checkbox-wrapper { position: relative; width: 24px; height: 24px; }
+        .checkbox-wrapper input { width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+        .custom-cb { position: absolute; top:0; left:0; width:24px; height:24px; border: 2px solid #cbd5e1; border-radius: 6px; pointer-events: none; }
+        .checkbox-wrapper input:checked + .custom-cb { background-color: var(--accent); border-color: var(--accent); }
+        .checkbox-wrapper input:checked + .custom-cb::after { content: '✓'; color: white; position: absolute; top:50%; left:50%; transform: translate(-50%, -50%); font-size: 14px; font-weight: bold; }
+
+        .week-text .week-num { font-size: 0.95rem; font-weight: bold; }
+        .week-text .week-target { font-size: 0.8rem; color: #64748b; margin-top: 2px; }
+        .week-dist { font-size: 1.1rem; font-weight: bold; color: #334155; text-align: right; }
+        
+        .badge { display: inline-block; padding: 2px 6px; font-size: 0.7rem; font-weight: bold; border-radius: 4px; margin-left: 6px; vertical-align: middle; }
+        .badge-5k { background-color: #fee2e2; color: #ef4444; }
+        .badge-10k { background-color: #fef3c7; color: #d97706; }
+        .badge-final { background-color: #d1fae5; color: #059669; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>하프 마라톤 완주 플래너</h1>
+        <p>현재 능력: 5.5mph / 25분 달리기 기반</p>
+    </div>
+
+    <div class="selector-card">
+        <div class="form-group">
+            <label for="duration">훈련 기간 선택</label>
+            <select id="duration" onchange="generatePlan()">
+                <option value="12">12주 과정 (추천·집중)</option>
+                <option value="16">16주 과정 (여유·안전)</option>
+            </select>
+        </div>
+        <div class="form-group" style="margin-top: 10px;">
+            <label for="pace">목표 대회 페이스</label>
+            <select id="pace" onchange="generatePlan()">
+                <option value="5.0">5.0 mph (시속 8.0 km/h)</option>
+                <option value="5.5" selected>5.5 mph (시속 8.8 km/h - 현재 페이스)</option>
+                <option value="6.0">6.0 mph (시속 9.6 km/h)</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="summary-box">
+        <div class="summary-item">
+            <label>예상 완주 시간</label>
+            <div class="summary-val" id="est-time">2시간 23분</div>
+        </div>
+        <div class="summary-item">
+            <label>최종 목표 거리</label>
+            <div class="summary-val">21.1 km</div>
+        </div>
+    </div>
+
+    <div class="timeline-title">주차별 주말 장거리(LSD) 목표</div>
+    <div id="timeline-container"></div>
+
+    <script>
+        function generatePlan() {
+            const duration = parseInt(document.getElementById('duration').value);
+            const pace = parseFloat(document.getElementById('pace').value);
+            const container = document.getElementById('timeline-container');
+            
+            // 예상 완주 시간 계산 (하프마라톤 = 13.11마일)
+            const totalHours = 13.11 / pace;
+            const hours = Math.floor(totalHours);
+            const minutes = Math.round((totalHours - hours) * 60);
+            document.getElementById('est-time').innerText = `${hours}시간 ${minutes}분`;
+
+            // 현재 능력치 대략 3.6km에서 시작하여 최종 21.1km까지 점진적 증가 로직
+            container.innerHTML = '';
+            const startDist = 3.6;
+            const targetDist = 21.1;
+
+            for (let i = 1; i <= duration; i++) {
+                let dist = startDist + ((targetDist - startDist) * (i - 1) / (duration - 1));
+                
+                // 마지막 직전 주에는 테이퍼링(거리 줄이기) 적용하여 몸 보호
+                if (i === duration - 1) {
+                    dist = targetDist * 0.6; 
+                } else if (i === duration) {
+                    dist = targetDist;
+                }
+                
+                dist = Math.round(dist * 10) / 10; // 소수점 첫째자리 반올림
+
+                // 마일스톤 배지 생성
+                let badge = '';
+                if (dist >= 5 && dist < 6 && !container.innerHTML.includes('5K 돌파')) {
+                    badge = '<span class="badge badge-5k">5K 돌파</span>';
+                } else if (dist >= 10 && dist < 12 && !container.innerHTML.includes('10K 돌파')) {
+                    badge = '<span class="badge badge-10k">10K 돌파</span>';
+                } else if (i === duration) {
+                    badge = '<span class="badge badge-final">대회 당일!</span>';
+                }
+
+                // 텍스트 가이드
+                let guide = "천천히 지치지 않는 페이스로";
+                if (i === duration - 1) guide = "대회 전 에너지를 비축하는 주간";
+                if (i === duration) guide = "대망의 하프 마라톤 완주의 날!";
+
+                const card = document.createElement('div');
+                card.className = 'week-card';
+                card.id = `week-${i}`;
+                card.innerHTML = `
+                    <div class="week-info">
+                        <div class="checkbox-wrapper">
+                            <input type="checkbox" onchange="toggleWeek(${i}, this.checked)">
+                            <div class="custom-cb"></div>
+                        </div>
+                        <div class="week-text">
+                            <div class="week-num">${i}주차 주말 달리기 ${badge}</div>
+                            <div class="week-target">${guide}</div>
+                        </div>
+                    </div>
+                    <div class="week-dist">${dist} km</div>
+                `;
+                container.appendChild(card);
+            }
+        }
+
+        function toggleWeek(weekNum, isChecked) {
+            const card = document.getElementById(`week-${weekNum}`);
+            if (isChecked) {
+                card.classList.add('completed');
+            } else {
+                card.classList.remove('completed');
+            }
+        }
+
+        // 초기 실행
+        window.onload = generatePlan;
+    </script>
+</body>
+</html>
